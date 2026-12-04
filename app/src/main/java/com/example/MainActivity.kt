@@ -31,28 +31,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.auth.AuthScreen
-import com.example.auth.attemptAutoSignIn
-import com.example.auth.authStateFlow
-import com.example.auth.signOutUser
 import com.example.data.GameMode
 import com.example.data.GameRepository
 import com.example.data.SettingsPreferences
@@ -62,10 +54,6 @@ import com.example.ui.HomeScreen
 import com.example.ui.MainViewModel
 import com.example.ui.StatsScreen
 import com.example.ui.theme.BrickDashTheme
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,60 +73,17 @@ private enum class HubTab {
 
 @Composable
 fun BrickDashApp() {
-  val context = LocalContext.current
-  val scope = rememberCoroutineScope()
-  val credentialManager = remember(context) { CredentialManager.create(context) }
-  val currentUser by
-    Firebase.auth.authStateFlow().collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
-
-  LaunchedEffect(Unit) {
-    if (Firebase.auth.currentUser == null) {
-      attemptAutoSignIn(
-        context = context,
-        credentialManager = credentialManager,
-        onAuthSuccess = {},
-        onUnauthenticated = {},
-        scope = scope,
-      )
-    }
-  }
-
-  val user = currentUser
-  if (user == null) {
-    AuthScreen(onAuthSuccess = {})
-  } else {
-    key(user.uid) {
-      AuthenticatedShell(
-        user = user,
-        onSignOut = {
-          signOutUser(credentialManager = credentialManager, scope = scope)
-        },
-      )
-    }
-  }
-}
-
-@Composable
-private fun AuthenticatedShell(
-  user: FirebaseUser,
-  onSignOut: () -> Unit,
-) {
   val viewModel: MainViewModel =
     viewModel(
-      key = user.uid,
       factory =
         viewModelFactory {
           initializer {
             val app = checkNotNull(this[APPLICATION_KEY])
-            val databaseId = app.getString(R.string.firestore_database_id)
-            val db = FirebaseFirestore.getInstance(databaseId)
-            val repository = GameRepository(db = db)
+            val repository = GameRepository(app)
             val prefs = SettingsPreferences(app)
             MainViewModel(
               repository = repository,
               settingsPreferences = prefs,
-              currentUserId = user.uid,
-              currentDisplayName = user.displayName ?: user.email?.substringBefore('@') ?: "Player",
             )
           }
         },
@@ -149,17 +94,17 @@ private fun AuthenticatedShell(
   val recentRunsState by viewModel.recentRunsState.collectAsStateWithLifecycle()
   val settings by viewModel.settings.collectAsStateWithLifecycle()
   val worldState by viewModel.worldState.collectAsStateWithLifecycle()
-  val syncNotice by viewModel.syncNotice.collectAsStateWithLifecycle()
+  val storageNotice by viewModel.storageNotice.collectAsStateWithLifecycle()
 
   val soundPlayer = remember { ArcadeSoundPlayer() }
   DisposableEffect(Unit) { onDispose { soundPlayer.release() } }
 
   val snackbarHostState = remember { SnackbarHostState() }
-  LaunchedEffect(syncNotice) {
-    val msg = syncNotice
+  LaunchedEffect(storageNotice) {
+    val msg = storageNotice
     if (msg != null) {
       snackbarHostState.showSnackbar(msg)
-      viewModel.clearSyncNotice()
+      viewModel.clearStorageNotice()
     }
   }
 
@@ -280,14 +225,11 @@ private fun AuthenticatedShell(
 
             HubTab.STATS ->
               StatsScreen(
-                userDisplayName = user.displayName ?: "Player",
-                userEmail = user.email,
                 profileState = profileState,
                 recentRunsState = recentRunsState,
                 settings = settings,
                 onToggleSound = viewModel::setSoundEnabled,
                 onToggleHaptics = viewModel::setHapticsEnabled,
-                onSignOut = onSignOut,
               )
           }
         }

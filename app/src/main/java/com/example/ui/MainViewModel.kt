@@ -16,7 +16,6 @@ import com.example.game.GamePhase
 import com.example.game.GameSoundEvent
 import com.example.game.GameWorldState
 import com.example.game.LevelCatalog
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,23 +32,16 @@ import kotlinx.coroutines.launch
 class MainViewModel(
   private val repository: GameRepository,
   private val settingsPreferences: SettingsPreferences,
-  private val currentUserId: String,
-  private val currentDisplayName: String?,
 ) : ViewModel() {
 
   val profileState: StateFlow<UiState<PlayerProfile?>> =
     repository
-      .observeProfile(currentUserId)
+      .observeProfile()
       .map<PlayerProfile?, UiState<PlayerProfile?>> { UiState.Success(it) }
       .catch { error ->
-        val firestoreError =
-          generateSequence(error) { it.cause }
-            .filterIsInstance<FirebaseFirestoreException>()
-            .firstOrNull()
-        if (firestoreError == null && error is CancellationException) throw error
-        val rootError = firestoreError ?: error
-        Log.w(TAG, "Error observing profile", rootError)
-        emit(UiState.Error(rootError.message ?: "Failed to load player profile"))
+        if (error is CancellationException) throw error
+        Log.w(TAG, "Error observing local profile", error)
+        emit(UiState.Error(error.message ?: "Failed to load player profile"))
       }
       .stateIn(
         scope = viewModelScope,
@@ -59,17 +51,12 @@ class MainViewModel(
 
   val levelRecordsState: StateFlow<UiState<List<LevelRecord>>> =
     repository
-      .observeLevelRecords(currentUserId)
+      .observeLevelRecords()
       .map<List<LevelRecord>, UiState<List<LevelRecord>>> { UiState.Success(it) }
       .catch { error ->
-        val firestoreError =
-          generateSequence(error) { it.cause }
-            .filterIsInstance<FirebaseFirestoreException>()
-            .firstOrNull()
-        if (firestoreError == null && error is CancellationException) throw error
-        val rootError = firestoreError ?: error
-        Log.w(TAG, "Error observing level records", rootError)
-        emit(UiState.Error(rootError.message ?: "Failed to load stage progress"))
+        if (error is CancellationException) throw error
+        Log.w(TAG, "Error observing local level records", error)
+        emit(UiState.Error(error.message ?: "Failed to load stage progress"))
       }
       .stateIn(
         scope = viewModelScope,
@@ -79,17 +66,12 @@ class MainViewModel(
 
   val recentRunsState: StateFlow<UiState<List<GameRun>>> =
     repository
-      .observeRecentRuns(currentUserId)
+      .observeRecentRuns()
       .map<List<GameRun>, UiState<List<GameRun>>> { UiState.Success(it) }
       .catch { error ->
-        val firestoreError =
-          generateSequence(error) { it.cause }
-            .filterIsInstance<FirebaseFirestoreException>()
-            .firstOrNull()
-        if (firestoreError == null && error is CancellationException) throw error
-        val rootError = firestoreError ?: error
-        Log.w(TAG, "Error observing recent runs", rootError)
-        emit(UiState.Error(rootError.message ?: "Failed to load run history"))
+        if (error is CancellationException) throw error
+        Log.w(TAG, "Error observing local run history", error)
+        emit(UiState.Error(error.message ?: "Failed to load run history"))
       }
       .stateIn(
         scope = viewModelScope,
@@ -110,20 +92,19 @@ class MainViewModel(
   private val _soundEvents = MutableSharedFlow<GameSoundEvent>(extraBufferCapacity = 16)
   val soundEvents: SharedFlow<GameSoundEvent> = _soundEvents.asSharedFlow()
 
-  private val _syncNotice = MutableStateFlow<String?>(null)
-  val syncNotice: StateFlow<String?> = _syncNotice.asStateFlow()
+  private val _storageNotice = MutableStateFlow<String?>(null)
+  val storageNotice: StateFlow<String?> = _storageNotice.asStateFlow()
 
   init {
     viewModelScope.launch {
-      val result = repository.ensureProfileExists(currentDisplayName)
-      result.onFailure { err ->
-        _syncNotice.value = err.localizedMessage ?: "Cloud profile sync pending"
+      repository.ensureProfileExists().onFailure { err ->
+        Log.w(TAG, "Failed to initialize local profile", err)
       }
     }
   }
 
   fun startCampaignLevel(levelNumber: Int) {
-    _syncNotice.value = null
+    _storageNotice.value = null
     _worldState.value =
       BrickDashEngine.createInitialState(
         mode = GameMode.CAMPAIGN,
@@ -132,7 +113,7 @@ class MainViewModel(
   }
 
   fun startEndlessMode() {
-    _syncNotice.value = null
+    _storageNotice.value = null
     _worldState.value =
       BrickDashEngine.createInitialState(
         mode = GameMode.ENDLESS,
@@ -188,7 +169,6 @@ class MainViewModel(
       val won = endedState.phase == GamePhase.STAGE_CLEARED
       val result =
         repository.recordCompletedRun(
-          displayName = currentDisplayName,
           mode = endedState.mode,
           levelNumber = endedState.levelNumber,
           score = endedState.score,
@@ -199,13 +179,14 @@ class MainViewModel(
           maxCampaignLevels = LevelCatalog.TOTAL_CAMPAIGN_LEVELS,
         )
       result.onFailure { err ->
-        _syncNotice.value = err.localizedMessage ?: "Failed to save score to cloud"
+        Log.w(TAG, "Failed to persist completed run locally", err)
+        _storageNotice.value = err.localizedMessage ?: "Failed to save run locally"
       }
     }
   }
 
-  fun clearSyncNotice() {
-    _syncNotice.value = null
+  fun clearStorageNotice() {
+    _storageNotice.value = null
   }
 
   fun setSoundEnabled(enabled: Boolean) {

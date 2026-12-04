@@ -1,9 +1,6 @@
 <resources>
     <string name="app_name">Brick Dash</string>
     <string name="tagline">Precision arcade brick breaker</string>
-    <string name="sign_in_title">Smash Every Prism</string>
-    <string name="sign_in_subtitle">Sign in with Google to save your campaign stars, high scores, and arcade streaks across devices.</string>
-    <string name="sign_in_button">Sign in with Google</string>
     <string name="nav_play">Play</string>
     <string name="nav_stats">Stats</string>
     <string name="campaign_title">Campaign Stages</string>
@@ -13,7 +10,6 @@
     <string name="paused_title">Game Paused</string>
     <string name="stage_cleared">Stage Cleared!</string>
     <string name="game_over">Out of Lives</string>
-    <string name="sign_out">Sign out</string>
     <string name="sound_effects">Arcade Sound</string>
     <string name="haptic_feedback">Haptic Pulse</string>
 </resources>

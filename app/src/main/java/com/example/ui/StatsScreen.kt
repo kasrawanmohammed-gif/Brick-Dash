@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -31,7 +30,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -59,18 +57,17 @@ import com.example.ui.theme.VioletNeon
 
 @Composable
 fun StatsScreen(
-  userDisplayName: String,
-  userEmail: String?,
   profileState: UiState<PlayerProfile?>,
   recentRunsState: UiState<List<GameRun>>,
   settings: ArcadeSettings,
   onToggleSound: (Boolean) -> Unit,
   onToggleHaptics: (Boolean) -> Unit,
-  onSignOut: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val profile = (profileState as? UiState.Success)?.data
   val runs = (recentRunsState as? UiState.Success)?.data.orEmpty()
+  val displayName = profile?.displayName ?: PlayerProfile.DEFAULT_PLAYER_NAME
+  val gamesPlayed = profile?.totalGamesPlayed ?: 0L
 
   LazyColumn(
     modifier = modifier.fillMaxSize(),
@@ -87,7 +84,7 @@ fun StatsScreen(
           )
           Spacer(Modifier.height(14.dp))
 
-          // Account Card
+          // Local Player Profile Card
           Card(
             shape = MaterialTheme.shapes.large,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
@@ -97,59 +94,39 @@ fun StatsScreen(
             Row(
               modifier = Modifier.fillMaxWidth().padding(16.dp),
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f).padding(end = 12.dp),
+              Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.size(48.dp),
               ) {
-                Surface(
-                  color = MaterialTheme.colorScheme.primaryContainer,
-                  shape = MaterialTheme.shapes.medium,
-                  modifier = Modifier.size(48.dp),
-                ) {
-                  Box(contentAlignment = Alignment.Center) {
-                    Text(
-                      text = userDisplayName.firstOrNull()?.uppercase() ?: "P",
-                      style = MaterialTheme.typography.titleLarge,
-                      color = MaterialTheme.colorScheme.primary,
-                      fontWeight = FontWeight.Bold,
-                    )
-                  }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column {
+                Box(contentAlignment = Alignment.Center) {
                   Text(
-                    text = profile?.displayName ?: userDisplayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    text = displayName.firstOrNull()?.uppercase() ?: "P",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
                   )
-                  if (!userEmail.isNullOrBlank()) {
-                    Text(
-                      text = userEmail,
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                      maxLines = 1,
-                      overflow = TextOverflow.Ellipsis,
-                    )
-                  }
                 }
               }
-
-              OutlinedButton(
-                onClick = onSignOut,
-                modifier = Modifier.height(48.dp).testTag("sign_out_button"),
-                shape = MaterialTheme.shapes.medium,
-              ) {
-                Icon(
-                  imageVector = Icons.AutoMirrored.Filled.Logout,
-                  contentDescription = null,
-                  modifier = Modifier.size(18.dp),
+              Spacer(Modifier.width(12.dp))
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = displayName,
+                  style = MaterialTheme.typography.titleMedium,
+                  color = MaterialTheme.colorScheme.onSurface,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.sign_out))
+                Text(
+                  text =
+                    if (gamesPlayed == 1L) "Offline Profile • 1 run saved on device"
+                    else "Offline Profile • $gamesPlayed runs saved on device",
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
               }
             }
           }
@@ -308,7 +285,7 @@ fun StatsScreen(
               )
               Spacer(Modifier.width(12.dp))
               Text(
-                text = "Complete your first stage or endless run to log cloud telemetry here.",
+                text = "Complete your first stage or endless run to log your stats here.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )

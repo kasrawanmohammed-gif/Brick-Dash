@@ -1,6 +1,6 @@
 {
   "name": "Brick Dash",
-  "description": "An arcade brick-breaker game with handcrafted levels, power-ups, combo streaks, and cloud-saved high scores.",
+  "description": "An arcade brick-breaker game with handcrafted levels, power-ups, combo streaks, and locally saved high scores.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
