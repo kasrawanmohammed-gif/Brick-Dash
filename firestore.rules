@@ -1,0 +1,147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPlayerProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             data.highScore is int && data.highScore >= 0 && data.highScore <= 10000000 &&
+             data.highestLevel is int && data.highestLevel >= 1 && data.highestLevel <= 999 &&
+             data.totalGamesPlayed is int && data.totalGamesPlayed >= 0 && data.totalGamesPlayed <= 1000000 &&
+             data.totalBricksSmashed is int && data.totalBricksSmashed >= 0 && data.totalBricksSmashed <= 10000000 &&
+             data.bestCombo is int && data.bestCombo >= 0 && data.bestCombo <= 10000 &&
+             data.totalStars is int && data.totalStars >= 0 && data.totalStars <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLevelRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.levelNumber is int && data.levelNumber >= 1 && data.levelNumber <= 999 &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 10000000 &&
+             data.stars is int && data.stars >= 1 && data.stars <= 3 &&
+             data.completedCount is int && data.completedCount >= 1 && data.completedCount <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGameRun(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.mode is string && (data.mode == 'CAMPAIGN' || data.mode == 'ENDLESS') &&
+             data.levelReached is int && data.levelReached >= 1 && data.levelReached <= 999 &&
+             data.score is int && data.score >= 0 && data.score <= 10000000 &&
+             data.bricksSmashed is int && data.bricksSmashed >= 0 && data.bricksSmashed <= 100000 &&
+             data.maxCombo is int && data.maxCombo >= 0 && data.maxCombo <= 10000 &&
+             data.starsEarned is int && data.starsEarned >= 0 && data.starsEarned <= 3 &&
+             data.won is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'highScore', 'highestLevel',
+                         'totalGamesPlayed', 'totalBricksSmashed', 'bestCombo',
+                         'totalStars', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'highScore', 'highestLevel',
+                         'totalGamesPlayed', 'totalBricksSmashed', 'bestCombo',
+                         'totalStars', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPlayerProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidPlayerProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'highScore', 'highestLevel',
+                         'totalGamesPlayed', 'totalBricksSmashed', 'bestCombo',
+                         'totalStars', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /level_records/{levelId} {
+        allow get: if isOwner(userId) && isValidId(levelId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(levelId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'levelNumber', 'bestScore', 'stars',
+                           'completedCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'levelNumber', 'bestScore', 'stars',
+                           'completedCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidLevelRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(levelId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().levelNumber == existing().levelNumber &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidLevelRecord(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'bestScore', 'stars', 'completedCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(levelId);
+      }
+
+      match /runs/{runId} {
+        allow get: if isOwner(userId) && isValidId(runId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(runId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'mode', 'levelReached', 'score',
+                           'bricksSmashed', 'maxCombo', 'starsEarned',
+                           'won', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'mode', 'levelReached', 'score',
+                           'bricksSmashed', 'maxCombo', 'starsEarned',
+                           'won', 'createdAt'
+                         ]) &&
+                         isValidGameRun(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(runId);
+      }
+    }
+  }
+}
