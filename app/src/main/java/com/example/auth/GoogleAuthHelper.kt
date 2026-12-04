@@ -76,6 +76,10 @@ fun attemptAutoSignIn(
       onUnauthenticated()
       return
     }
+  if (clientId.isBlank() || clientId.startsWith("000000000000-")) {
+    onUnauthenticated()
+    return
+  }
   val googleIdOption =
     GetGoogleIdOption.Builder()
       .setFilterByAuthorizedAccounts(true)
@@ -114,6 +118,10 @@ fun onGoogleSignInClicked(
       onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
       return
     }
+  if (clientId.isBlank() || clientId.startsWith("000000000000-")) {
+    onAuthError("Google Sign-In requires a real google-services.json from Firebase Console.")
+    return
+  }
   val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
   val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
   scope.launch {

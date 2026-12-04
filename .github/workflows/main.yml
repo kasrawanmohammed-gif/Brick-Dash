@@ -22,10 +22,10 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
 
-      - name: Prepare CI config files if missing
+      - name: Prepare CI config files and debug keystore if missing
         run: |
-          [ -f app/google-services.json ] || printf '%s\n' '{"project_info":{"project_number":"000000000000","project_id":"brick-dash-ci-placeholder","storage_bucket":"brick-dash-ci-placeholder.firebasestorage.app"},"client":[{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000001","android_client_info":{"package_name":"com.aistudio.brickdash.kqvxm"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyDummyKeyForCiBuildOnly0000000000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}},{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000002","android_client_info":{"package_name":"com.aistudio.brickdash.kqvxwm"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyDummyKeyForCiBuildOnly0000000000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}' > app/google-services.json
-          [ -f debug.keystore ] || ( [ -f debug.keystore.base64 ] && base64 -d debug.keystore.base64 > debug.keystore ) || true
+          [ -f app/google-services.json ] || printf '%s\n' '{"project_info":{"project_number":"000000000000","project_id":"brick-dash-ci-placeholder","storage_bucket":"brick-dash-ci-placeholder.firebasestorage.app"},"client":[{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000001","android_client_info":{"package_name":"com.aistudio.brickdash.kqvxm"}},"oauth_client":[{"client_id":"000000000000-ci-placeholder.apps.googleusercontent.com","client_type":3}],"api_key":[{"current_key":"AIzaSyDummyKeyForCiBuildOnly0000000000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}},{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000002","android_client_info":{"package_name":"com.aistudio.brickdash.kqvxwm"}},"oauth_client":[{"client_id":"000000000000-ci-placeholder.apps.googleusercontent.com","client_type":3}],"api_key":[{"current_key":"AIzaSyDummyKeyForCiBuildOnly0000000000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}' > app/google-services.json
+          [ -f debug.keystore ] || ( [ -s debug.keystore.base64 ] && base64 -d debug.keystore.base64 > debug.keystore ) || keytool -genkeypair -v -keystore debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
